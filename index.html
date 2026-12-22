@@ -33,11 +33,12 @@
     .controls-bar {
       display: grid; grid-template-columns: 1fr; gap: 8px; margin-top: 10px;
     }
-    @media (min-width: 720px) {
-      .controls-bar { grid-template-columns: 1.4fr 1fr; }
+    @media (min-width: 760px) {
+      .controls-bar { grid-template-columns: 0.65fr 1.25fr 1.05fr; }
     }
     .sel-group { display: flex; align-items: center; gap: 6px; }
-    .sel-group label { font-size: 11px; color: #cbd5e1; white-space: nowrap; font-weight: 600; }
+    .sel-group label { font-size: 11px; color: #cbd5e1; white-space: nowrap; font-weight: 600; min-width: 48px; }
+    @media (min-width: 760px) { .sel-group label { min-width: auto; } }
     select {
       width: 100%; padding: 7px 10px; border-radius: 6px; border: 1px solid #334155;
       background: #1e293b; color: #f8fafc; font-size: 13px;
@@ -58,6 +59,7 @@
       font-size: 11.5px; padding: 3px 8px; border-radius: 999px;
       background: #f1f5f9; color: var(--slate); font-weight: 600; border: 1px solid #e2e8f0;
     }
+    .pill.runner { background: #f3e8ff; color: #6b21a8; border-color: #d8b4fe; }
     .pill.accent { background: #dbeafe; color: #1e40af; border-color: #bfdbfe; }
     .pill.shoe { background: #ffedd5; color: #9a3412; border-color: #fed7aa; }
 
@@ -82,7 +84,7 @@
     .canvas-wrap { position: relative; width: 100%; background: #fff; border: 1px solid #e2e8f0; border-radius: 8px; overflow: hidden; }
     .canvas-label {
       font-size: 11.5px; font-weight: 700; color: var(--slate); padding: 6px 10px;
-      background: #f8fafc; border-bottom: 1px solid #e2e8f0; display: flex; justify-content: space-between;
+      background: #f8fafc; border-bottom: 1px solid #e2e8f0; display: flex; justify-content: space-between; gap: 6px;
     }
     canvas { display: block; width: 100%; touch-action: pan-y; }
 
@@ -113,8 +115,8 @@
     td.foot-r { color: var(--orange); font-weight: 700; }
     td.foot-l { color: var(--blue); font-weight: 700; }
 
-    /* Trend Controls */
     .trend-tabs { display: flex; flex-wrap: wrap; gap: 6px; }
+    .trend-legend { font-size: 11px; color: var(--muted); margin-top: 6px; text-align: right; }
     .err-box { padding: 18px; text-align: center; color: #b91c1c; background: #fef2f2; border-radius: 8px; font-size: 13px; }
   </style>
 </head>
@@ -123,10 +125,14 @@
     <div class="hdr-top">
       <div>
         <div class="hdr-title">RUNANA 2.0 Gait Viewer</div>
-        <div class="hdr-sub" id="hdrUpdated">Loading history...</div>
+        <div class="hdr-sub" id="hdrUpdated">Loading...</div>
       </div>
     </div>
     <div class="controls-bar">
+      <div class="sel-group">
+        <label for="selRunner">ランナー:</label>
+        <select id="selRunner"><option>読み込み中...</option></select>
+      </div>
       <div class="sel-group">
         <label for="selSession">対象:</label>
         <select id="selSession"><option>読み込み中...</option></select>
@@ -230,7 +236,7 @@
     <!-- History Trend Chart -->
     <section class="card">
       <div class="card-hdr">
-        <span class="card-title">過去トレンド推移（時系列）</span>
+        <span class="card-title" id="trendTitle">過去トレンド推移（時系列）</span>
         <div class="trend-tabs" id="trendTabs">
           <button class="btn active" data-metric="impact">着地衝撃 [G]</button>
           <button class="btn" data-metric="gct">GCT [ms]</button>
@@ -241,14 +247,18 @@
       <div class="canvas-wrap">
         <canvas id="cvTrend" height="230"></canvas>
       </div>
+      <div class="trend-legend">青丸: 厚底/他 ・ 橙丸: 薄底(Japan系) ・ 黒枠: 選択中</div>
     </section>
   </main>
 
   <script>
     const COL_L = "#1d4ed8", COL_R = "#ea580c", COL_HEEL = "#dc2626", COL_GHOST = "#7c3aed";
+    let runnersList = [];
+    let curRunner = null;
     let historyData = null;
     let curSession = null;
     let ghostSession = null;
+    const historyCache = new Map();
     const sessionCache = new Map();
 
     let isPlaying = true;
@@ -258,17 +268,43 @@
     let frameAcc = 0;
     let activeTrendMetric = "impact";
 
+    function esc(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
     async function fetchJson(url) {
       const res = await fetch(`${url}?t=${Date.now()}`);
       if (!res.ok) throw new Error(`${url} (${res.status})`);
       return res.json();
     }
 
-    async function loadSessionById(id) {
-      if (!id) return null;
-      if (sessionCache.has(id)) return sessionCache.get(id);
-      const data = await fetchJson(`data/sessions/${id}.json`);
-      sessionCache.set(id, data);
+    async function loadRunnersManifest() {
+      try {
+        const m = await fetchJson("data/runners.json");
+        if (m && Array.isArray(m.runners) && m.runners.length > 0) {
+          return m.runners;
+        }
+      } catch (_) {}
+      return [{ id: "me", name: "me", base_path: "data" }];
+    }
+
+    async function loadHistoryForRunner(runner) {
+      if (historyCache.has(runner.id)) return historyCache.get(runner.id);
+      const data = await fetchJson(`${runner.base_path}/coaching_history.json`);
+      historyCache.set(runner.id, data);
+      return data;
+    }
+
+    async function loadSession(runner, sessionId) {
+      if (!runner || !sessionId) return null;
+      const key = `${runner.id}::${sessionId}`;
+      if (sessionCache.has(key)) return sessionCache.get(key);
+      const data = await fetchJson(`${runner.base_path}/sessions/${sessionId}.json`);
+      sessionCache.set(key, data);
       return data;
     }
 
@@ -293,18 +329,49 @@
       return `${String(m).padStart(2, "0")}:${s}`;
     }
 
+    function sessionLabel(s) {
+      return `${s.date || ""} | ${s.pace_str || "--"}/km | HR ${s.avg_hr || "-"} | ${s.shoe || "未指定"}`;
+    }
+
+    function populateGhostDropdown() {
+      const selG = document.getElementById("selGhost");
+      const prevVal = selG.value;
+      selG.innerHTML = `<option value="">比較なし（単独表示）</option>`;
+
+      const ordered = [curRunner, ...runnersList.filter((r) => r.id !== curRunner.id)];
+      ordered.forEach((r) => {
+        const h = historyCache.get(r.id);
+        if (!h || !Array.isArray(h.sessions) || h.sessions.length === 0) return;
+        const og = document.createElement("optgroup");
+        og.label = r.id === curRunner.id ? `${r.name}（同じランナー）` : `${r.name}（他ランナー）`;
+        h.sessions.forEach((s) => {
+          og.appendChild(new Option(sessionLabel(s), `${r.id}::${s.session_id}`));
+        });
+        selG.appendChild(og);
+      });
+
+      if (prevVal && Array.from(selG.options).some((o) => o.value === prevVal)) {
+        selG.value = prevVal;
+      }
+    }
+
     function renderMetaAndCoach() {
       if (!curSession) return;
       const m = curSession.meta || {};
-      const pills = [
-        `<span class="pill accent">${m.date || ""}</span>`,
-        `<span class="pill accent">Pace ${m.pace || "--"}</span>`,
-        `<span class="pill">HR ${m.avg_hr || "--"}</span>`,
-        `<span class="pill shoe">${m.shoe || "Shoe未指定"}</span>`,
+      const rDisp = m.runner_name || (curRunner ? curRunner.name : "me");
+      const pills = [];
+      if (runnersList.length > 1 || rDisp.toLowerCase() !== "me") {
+        pills.push(`<span class="pill runner">${esc(rDisp)}</span>`);
+      }
+      pills.push(
+        `<span class="pill accent">${esc(m.date || "")}</span>`,
+        `<span class="pill accent">Pace ${esc(m.pace || "--")}</span>`,
+        `<span class="pill">HR ${esc(m.avg_hr || "--")}</span>`,
+        `<span class="pill shoe">${esc(m.shoe || "Shoe未指定")}</span>`,
         `<span class="pill">Time ${formatMMSS(m.run_time_sec)}</span>`,
         `<span class="pill">Steps ${(m.steps_l || 0) + (m.steps_r || 0)}</span>`,
-        `<span class="pill">${(m.gait_type || "").toUpperCase()}</span>`
-      ];
+        `<span class="pill">${esc((m.gait_type || "").toUpperCase())}</span>`
+      );
       document.getElementById("metaPills").innerHTML = pills.join("");
 
       const c = curSession.coaching;
@@ -343,10 +410,14 @@
         </tr>`;
       if (ghostSession) {
         const gm = ghostSession.metrics;
+        const gMeta = ghostSession.meta || {};
+        const gName = (gMeta.runner_name && gMeta.runner_name.toLowerCase() !== "me")
+          ? `${esc(gMeta.runner_name)}<br>${esc(gMeta.date || "")}`
+          : esc(gMeta.date || "");
         const avg = (a, b) => ((a + b) / 2).toFixed(1);
         rows += `
         <tr class="row-g">
-          <td><b>比較平均</b><br>${ghostSession.meta.date}</td>
+          <td><b>比較平均</b><br>${gName}</td>
           <td>${avg(gm.impact_l, gm.impact_r)} G</td><td>${avg(gm.brake_l, gm.brake_r)} G</td><td>+${avg(gm.takeoff_l, gm.takeoff_r)} G</td>
           <td>${avg(gm.gct_l, gm.gct_r)} ms</td><td>${avg(gm.flight_l, gm.flight_r)} ms</td><td>${gm.pitch_spm} spm</td><td>${gm.stride_m} m</td>
           <td>${Math.round((gm.loop_area_l + gm.loop_area_r) / 2)} cm²</td><td>${avg(gm.zmax_l, gm.zmax_r)} cm</td><td>${avg(gm.span_l, gm.span_r)} cm</td><td>${avg(gm.land_pitch_l, gm.land_pitch_r)}°</td>
@@ -364,20 +435,20 @@
       const k = curSession.kinematics_2d;
       const obs = k.observed, est = k.estimated_ik, ref = k.reference_upper;
       const pad = 26;
-      const zMin = -0.10, zMax = 1.78;
+      const zMin = -0.10;
+      let zMax = 1.78;
+      ref.head.forEach(([, pz]) => { if (pz + 0.14 > zMax) zMax = pz + 0.14; });
       const scale = (h - pad * 2) / (zMax - zMin);
       const cx = w * 0.5;
-      const toX = (x) => cx - x * scale; // +X(前方)を左へ
+      const toX = (x) => cx - x * scale;
       const toY = (z) => h - pad - (z - zMin) * scale;
 
-      // Ground & CoM axis
       ctx.strokeStyle = "#94a3b8"; ctx.lineWidth = 1; ctx.setLineDash([4, 4]);
       ctx.beginPath(); ctx.moveTo(10, toY(0)); ctx.lineTo(w - 10, toY(0)); ctx.stroke();
       ctx.strokeStyle = "#e2e8f0";
       ctx.beginPath(); ctx.moveTo(cx, 10); ctx.lineTo(cx, h - 10); ctx.stroke();
       ctx.setLineDash([]);
 
-      // Foot loop traces
       if (document.getElementById("chkLoop").checked) {
         [[obs.ankle_l, COL_L], [obs.ankle_r, COL_R]].forEach(([pts, col]) => {
           ctx.strokeStyle = col; ctx.globalAlpha = 0.28; ctx.lineWidth = 1.5;
@@ -393,7 +464,6 @@
       const pl = obs.foot_pitch_rad_l[frame], pr = obs.foot_pitch_rad_r[frame];
       const sh = ref.shoulder[frame], hd = ref.head[frame];
 
-      // Reference Upper Body
       if (document.getElementById("chkUpper").checked) {
         ctx.setLineDash([5, 4]);
         ctx.strokeStyle = "#64748b"; ctx.lineWidth = 2.5;
@@ -413,7 +483,6 @@
         ctx.beginPath(); ctx.arc(toX(hd[0]), toY(hd[1]), 11, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
       }
 
-      // Lower-Limb IK + Observed Foot
       const drawLeg = (knee, ankle, pitch, col) => {
         if (document.getElementById("chkIK").checked) {
           ctx.strokeStyle = col; ctx.lineWidth = 4; ctx.lineCap = "round"; ctx.lineJoin = "round";
@@ -449,7 +518,6 @@
       ctx.beginPath();
       pts.forEach((pt, i) => i === 0 ? ctx.moveTo(toX(pt[0]), toY(pt[1])) : ctx.lineTo(toX(pt[0]), toY(pt[1])));
       ctx.closePath(); ctx.stroke();
-      // Heel edge (index 0 -> 3) in red
       ctx.strokeStyle = COL_HEEL; ctx.lineWidth = 3.5;
       ctx.beginPath(); ctx.moveTo(toX(pts[0][0]), toY(pts[0][1])); ctx.lineTo(toX(pts[3][0]), toY(pts[3][1])); ctx.stroke();
       ctx.restore();
@@ -463,35 +531,46 @@
 
       const obs = curSession.kinematics_2d.observed;
       const pad = 28;
-      const zMin = -0.10, zMax = 0.42;
-      const scale = Math.min((h - pad * 2) / (zMax - zMin), (w - pad * 2) / 1.20);
+      let xMinAbs = -0.60, xMaxAbs = 0.60, zMin = -0.10, zMax = 0.42;
+      const loopsToFit = [obs.ankle_l, obs.ankle_r];
+      if (ghostSession) {
+        loopsToFit.push(ghostSession.kinematics_2d.observed.ankle_l, ghostSession.kinematics_2d.observed.ankle_r);
+      }
+      loopsToFit.forEach((pts) => {
+        pts.forEach(([px, pz]) => {
+          if (px - 0.16 < xMinAbs) xMinAbs = px - 0.16;
+          if (px + 0.16 > xMaxAbs) xMaxAbs = px + 0.16;
+          if (pz - 0.08 < zMin) zMin = pz - 0.08;
+          if (pz + 0.12 > zMax) zMax = pz + 0.12;
+        });
+      });
+
+      const scale = Math.min((h - pad * 2) / (zMax - zMin), (w - pad * 2) / (xMaxAbs - xMinAbs));
+      const xMid = 0.5 * (xMinAbs + xMaxAbs);
       const cx = w * 0.5;
-      const toX = (x) => cx - x * scale;
+      const toX = (x) => cx - (x - xMid) * scale;
       const toY = (z) => h - pad - (z - zMin) * scale;
 
-      // Grid & Ground
       ctx.strokeStyle = "#f1f5f9"; ctx.lineWidth = 1;
-      for (let z = 0; z <= 0.4; z += 0.1) {
+      for (let z = 0; z <= zMax; z += 0.1) {
         ctx.beginPath(); ctx.moveTo(10, toY(z)); ctx.lineTo(w - 10, toY(z)); ctx.stroke();
       }
       ctx.strokeStyle = "#64748b"; ctx.setLineDash([4, 4]);
       ctx.beginPath(); ctx.moveTo(10, toY(0)); ctx.lineTo(w - 10, toY(0)); ctx.stroke();
       ctx.strokeStyle = "#cbd5e1";
-      ctx.beginPath(); ctx.moveTo(cx, 10); ctx.lineTo(cx, h - 10); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(toX(0), 10); ctx.lineTo(toX(0), h - 10); ctx.stroke();
       ctx.setLineDash([]);
 
-      // Ghost comparison loop
       if (ghostSession && document.getElementById("chkLoop").checked) {
         const gObs = ghostSession.kinematics_2d.observed;
         ctx.save();
-        ctx.strokeStyle = COL_GHOST; ctx.globalAlpha = 0.45; ctx.lineWidth = 2; ctx.setLineDash([5, 4]);
+        ctx.strokeStyle = COL_GHOST; ctx.globalAlpha = 0.50; ctx.lineWidth = 2.0; ctx.setLineDash([5, 4]);
         ctx.beginPath();
         gObs.ankle_l.forEach((p, i) => i === 0 ? ctx.moveTo(toX(p[0]), toY(p[1])) : ctx.lineTo(toX(p[0]), toY(p[1])));
         ctx.stroke();
         ctx.restore();
       }
 
-      // Main loops
       if (document.getElementById("chkLoop").checked) {
         [[obs.ankle_l, COL_L], [obs.ankle_r, COL_R]].forEach(([pts, col]) => {
           ctx.strokeStyle = col; ctx.globalAlpha = 0.65; ctx.lineWidth = 2.2;
@@ -505,7 +584,6 @@
       drawFootBox2D(ctx, obs.ankle_r[frame], obs.foot_pitch_rad_r[frame], toX, toY, COL_R, 0.95);
       drawFootBox2D(ctx, obs.ankle_l[frame], obs.foot_pitch_rad_l[frame], toX, toY, COL_L, 0.95);
 
-      // Center dots
       [[obs.ankle_r[frame], COL_R], [obs.ankle_l[frame], COL_L]].forEach(([pt, col]) => {
         ctx.fillStyle = col; ctx.strokeStyle = "#fff"; ctx.lineWidth = 1.5;
         ctx.beginPath(); ctx.arc(toX(pt[0]), toY(pt[1]), 4, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
@@ -534,19 +612,16 @@
       const toX = (t) => padL + ((t - tMin) / (tMax - tMin)) * (w - padL - padR);
       const toY = (v) => padT + ((yMax - v) / (yMax - yMin)) * (h - padT - padB);
 
-      // Stance shade
       const avgGct = 0.5 * (curSession.metrics.gct_l + curSession.metrics.gct_r);
       ctx.fillStyle = "rgba(226,232,240,0.55)";
       ctx.fillRect(toX(0), padT, toX(avgGct) - toX(0), h - padT - padB);
 
-      // Zero line & 0ms strike anchor
       ctx.strokeStyle = "#cbd5e1"; ctx.lineWidth = 1;
       ctx.beginPath(); ctx.moveTo(padL, toY(yZero)); ctx.lineTo(w - padR, toY(yZero)); ctx.stroke();
       ctx.strokeStyle = COL_HEEL; ctx.setLineDash([4, 3]);
       ctx.beginPath(); ctx.moveTo(toX(0), padT); ctx.lineTo(toX(0), h - padB); ctx.stroke();
       ctx.setLineDash([]);
 
-      // Waveforms
       const plotLine = (arr, col) => {
         ctx.strokeStyle = col; ctx.lineWidth = 2;
         ctx.beginPath();
@@ -556,7 +631,6 @@
       plotLine(arrR, COL_R);
       plotLine(arrL, COL_L);
 
-      // Sync cursors
       const drawCur = (idx, arr, col) => {
         const x = toX(times[idx]), y = toY(arr[idx]);
         ctx.strokeStyle = col; ctx.lineWidth = 1.2; ctx.setLineDash([2, 2]);
@@ -568,7 +642,6 @@
       drawCur(idxR, arrR, COL_R);
       drawCur(idxL, arrL, COL_L);
 
-      // Axis labels
       ctx.fillStyle = "#64748b"; ctx.font = "10.5px sans-serif"; ctx.textAlign = "right";
       ctx.fillText(yMax.toFixed(0), padL - 5, padT + 8);
       ctx.fillText(yZero.toFixed(0), padL - 5, toY(yZero) + 3);
@@ -585,7 +658,14 @@
       ctx.clearRect(0, 0, w, h);
       if (!historyData || !historyData.sessions.length) return;
 
-      const list = [...historyData.sessions].sort((a, b) => (a.date + a.session_id).localeCompare(b.date + b.session_id));
+      document.getElementById("trendTitle").textContent =
+        curRunner && curRunner.id !== "me"
+          ? `過去トレンド推移（${curRunner.name}・時系列）`
+          : "過去トレンド推移（時系列）";
+
+      const list = [...historyData.sessions].sort((a, b) =>
+        ((a.date || "") + (a.session_id || "")).localeCompare((b.date || "") + (b.session_id || ""))
+      );
       const getter = {
         impact: (s) => 0.5 * (s.metrics.impact_l + s.metrics.impact_r),
         gct: (s) => 0.5 * (s.metrics.gct_l + s.metrics.gct_r),
@@ -608,10 +688,12 @@
         ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(w - padR, y); ctx.stroke();
       }
 
-      ctx.strokeStyle = "#334155"; ctx.lineWidth = 2;
-      ctx.beginPath();
-      vals.forEach((v, i) => i === 0 ? ctx.moveTo(toX(i), toY(v)) : ctx.lineTo(toX(i), toY(v)));
-      ctx.stroke();
+      if (vals.length > 1) {
+        ctx.strokeStyle = "#334155"; ctx.lineWidth = 2;
+        ctx.beginPath();
+        vals.forEach((v, i) => i === 0 ? ctx.moveTo(toX(i), toY(v)) : ctx.lineTo(toX(i), toY(v)));
+        ctx.stroke();
+      }
 
       vals.forEach((v, i) => {
         const s = list[i];
@@ -625,7 +707,7 @@
         ctx.fillStyle = "#334155"; ctx.font = "10.5px sans-serif"; ctx.textAlign = "center";
         ctx.fillText(v.toFixed(activeTrendMetric === "area" ? 0 : 1), toX(i), toY(v) - 9);
         ctx.fillStyle = "#64748b";
-        ctx.fillText(s.date.slice(5), toX(i), h - 14);
+        ctx.fillText((s.date || "").slice(5), toX(i), h - 14);
         ctx.fillText(s.pace_str || "", toX(i), h - 3);
       });
 
@@ -651,7 +733,6 @@
         if (!lastTs) lastTs = ts;
         const dt = Math.min(ts - lastTs, 100);
         lastTs = ts;
-        // 元の200Hzデータを30fps相当（約0.15x実時間）を1.0x基準として見やすく再生
         frameAcc += (dt / 33.3) * playSpeed;
         if (frameAcc >= 1) {
           const step = Math.floor(frameAcc);
@@ -681,7 +762,8 @@
     }
 
     async function selectMainSession(id) {
-      curSession = await loadSessionById(id);
+      if (!curRunner || !id) return;
+      curSession = await loadSession(curRunner, id);
       const n = curSession.timeline.rel_time_ms.length;
       document.getElementById("frameSlider").max = n - 1;
       curFrame = curSession.timeline.strike_idx_l || 0;
@@ -690,26 +772,68 @@
       renderFrame();
     }
 
+    async function switchRunner(runnerId) {
+      const target = runnersList.find((r) => r.id === runnerId) || runnersList[0];
+      if (!target) return;
+      curRunner = target;
+
+      const u = new URL(location.href);
+      if (curRunner.id === "me") u.searchParams.delete("runner");
+      else u.searchParams.set("runner", curRunner.id);
+      history.replaceState(null, "", u);
+
+      historyData = await loadHistoryForRunner(curRunner);
+      document.getElementById("hdrUpdated").textContent =
+        `${curRunner.name} | Updated: ${(historyData.updated_at || "").replace("T", " ")} (${historyData.sessions.length} sessions)`;
+
+      const sel = document.getElementById("selSession");
+      sel.innerHTML = "";
+      historyData.sessions.forEach((s) => {
+        sel.add(new Option(sessionLabel(s), s.session_id));
+      });
+      populateGhostDropdown();
+
+      if (historyData.sessions.length > 0) {
+        await selectMainSession(historyData.sessions[0].session_id);
+      } else {
+        curSession = null;
+      }
+    }
+
     async function initApp() {
       try {
-        historyData = await fetchJson("data/coaching_history.json");
-        document.getElementById("hdrUpdated").textContent =
-          `Updated: ${(historyData.updated_at || "").replace("T", " ")} (${historyData.sessions.length} sessions)`;
+        runnersList = await loadRunnersManifest();
+        await Promise.allSettled(runnersList.map((r) => loadHistoryForRunner(r)));
 
-        const sel = document.getElementById("selSession");
-        const selG = document.getElementById("selGhost");
-        sel.innerHTML = "";
-        selG.innerHTML = `<option value="">比較なし（単独表示）</option>`;
+        // 履歴が存在するランナーのみを残す（初回未作成時の空表示を防ぐ）
+        const validRunners = runnersList.filter((r) => historyCache.has(r.id));
+        if (validRunners.length > 0) runnersList = validRunners;
 
-        historyData.sessions.forEach((s) => {
-          const label = `${s.date} | ${s.pace_str || "--"}/km | HR ${s.avg_hr || "-"} | ${s.shoe || "未指定"}`;
-          sel.add(new Option(label, s.session_id));
-          selG.add(new Option(label, s.session_id));
+        const selR = document.getElementById("selRunner");
+        selR.innerHTML = "";
+        runnersList.forEach((r) => {
+          const cnt = (historyCache.get(r.id)?.sessions || []).length;
+          selR.add(new Option(`${r.name} (${cnt})`, r.id));
         });
 
-        sel.addEventListener("change", () => selectMainSession(sel.value));
-        selG.addEventListener("change", async () => {
-          ghostSession = selG.value ? await loadSessionById(selG.value) : null;
+        const params = new URLSearchParams(location.search);
+        const reqId = (params.get("runner") || "").trim().toLowerCase();
+        const initialRunner = runnersList.find((r) => r.id === reqId) || runnersList[0];
+        selR.value = initialRunner.id;
+
+        selR.addEventListener("change", () => switchRunner(selR.value));
+        document.getElementById("selSession").addEventListener("change", (e) => selectMainSession(e.target.value));
+        document.getElementById("selGhost").addEventListener("change", async (e) => {
+          const val = e.target.value;
+          if (!val) {
+            ghostSession = null;
+          } else {
+            const sep = val.indexOf("::");
+            const gRid = val.slice(0, sep);
+            const gSid = val.slice(sep + 2);
+            const gRunner = runnersList.find((r) => r.id === gRid);
+            ghostSession = gRunner ? await loadSession(gRunner, gSid) : null;
+          }
           renderMetaAndCoach();
           renderFrame();
         });
@@ -753,13 +877,11 @@
         attachSeekHandler("cvBrk");
         window.addEventListener("resize", () => { renderFrame(); drawTrendChart(); });
 
-        if (historyData.sessions.length > 0) {
-          await selectMainSession(historyData.sessions[0].session_id);
-        }
+        await switchRunner(initialRunner.id);
         requestAnimationFrame(animLoop);
       } catch (err) {
         document.getElementById("appMain").innerHTML =
-          `<div class="err-box">データ読み込みエラー: ${err.message}<br>data/coaching_history.json が配置されているか、ローカルテスト時は簡易HTTPサーバー経由で開いているか確認してください。</div>`;
+          `<div class="err-box">データ読み込みエラー: ${esc(err.message)}<br>data/coaching_history.json が配置されているか確認してください。</div>`;
       }
     }
     initApp();
