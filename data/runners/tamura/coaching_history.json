@@ -1,0 +1,71 @@
+{
+  "runner_id": "tamura",
+  "runner_name": "Tamura",
+  "updated_at": "2026-12-22T17:52:40",
+  "sessions": [
+    {
+      "session_id": "20261217_002",
+      "date": "2026-12-17",
+      "pace_str": "3:20",
+      "pace_sec_per_km": 200,
+      "avg_hr": 150,
+      "shoe": "Adidas",
+      "gait_type": "pendulum",
+      "metrics": {
+        "impact_l": 13.08,
+        "impact_r": 13.08,
+        "brake_l": -3.96,
+        "brake_r": -3.96,
+        "takeoff_l": 3.1,
+        "takeoff_r": 3.1,
+        "gct_l": 190.0,
+        "gct_r": 190.0,
+        "flight_l": 164.3,
+        "flight_r": 164.3,
+        "pitch_spm": 169.4,
+        "stride_m": 1.67,
+        "loop_area_l": 526.0,
+        "loop_area_r": 526.0,
+        "zmax_l": 18.8,
+        "zmax_r": 18.8,
+        "span_l": 61.2,
+        "span_r": 61.2,
+        "land_pitch_l": -2.1,
+        "land_pitch_r": -2.1
+      },
+      "coach_memo": "ストライド拡大で推進力増すも、踵寄り接地とブレーキの強さに要警戒。"
+    },
+    {
+      "session_id": "20261217_001",
+      "date": "2026-12-17",
+      "pace_str": "3:20",
+      "pace_sec_per_km": 200,
+      "avg_hr": 150,
+      "shoe": "Adidas",
+      "gait_type": "pendulum",
+      "metrics": {
+        "impact_l": 14.83,
+        "impact_r": 14.89,
+        "brake_l": -2.41,
+        "brake_r": -3.04,
+        "takeoff_l": 2.32,
+        "takeoff_r": 2.68,
+        "gct_l": 245.0,
+        "gct_r": 235.0,
+        "flight_l": 114.2,
+        "flight_r": 132.9,
+        "pitch_spm": 165.1,
+        "stride_m": 1.14,
+        "loop_area_l": 70.0,
+        "loop_area_r": 68.0,
+        "zmax_l": 9.3,
+        "zmax_r": 9.3,
+        "span_l": 39.1,
+        "span_r": 47.4,
+        "land_pitch_l": 5.6,
+        "land_pitch_r": 13.0
+      },
+      "coach_memo": "初計測。3:20/kmで右側の強いブレーキと左右のストライド差が課題。"
+    }
+  ]
+}

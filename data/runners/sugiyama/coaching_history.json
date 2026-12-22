@@ -1,0 +1,39 @@
+{
+  "runner_id": "sugiyama",
+  "runner_name": "Sugiyama",
+  "updated_at": "2026-12-22T17:49:08",
+  "sessions": [
+    {
+      "session_id": "20261217_001",
+      "date": "2026-12-17",
+      "pace_str": "5:40",
+      "pace_sec_per_km": 340,
+      "avg_hr": 150,
+      "shoe": "Puma",
+      "gait_type": "pendulum",
+      "metrics": {
+        "impact_l": 11.81,
+        "impact_r": 7.7,
+        "brake_l": -6.05,
+        "brake_r": -3.99,
+        "takeoff_l": 2.32,
+        "takeoff_r": 1.86,
+        "gct_l": 245.0,
+        "gct_r": 245.0,
+        "flight_l": 96.8,
+        "flight_r": 97.3,
+        "pitch_spm": 175.4,
+        "stride_m": 1.55,
+        "loop_area_l": 517.0,
+        "loop_area_r": 367.0,
+        "zmax_l": 15.1,
+        "zmax_r": 10.2,
+        "span_l": 60.9,
+        "span_r": 59.5,
+        "land_pitch_l": -5.3,
+        "land_pitch_r": -1.6
+      },
+      "coach_memo": "初回。左脚の衝撃と左右非対称が顕著。均等接地要改善。"
+    }
+  ]
+}

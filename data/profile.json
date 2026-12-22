@@ -1,12 +1,4 @@
 {
-  "runner": {
-    "height_m": 1.72,
-    "thigh_length_m": 0.421,
-    "shank_length_m": 0.423,
-    "foot_length_m": 0.261,
-    "hip_height_standing_m": 0.881,
-    "torso_length_m": 0.499
-  },
   "shoes": {
     "Nike Zoom Fly 5": {
       "category": "thick_carbon",
@@ -15,6 +7,26 @@
     "Adidas Adizero Japan 5": {
       "category": "thin_flat",
       "stack_mm": 22
+    }
+  },
+  "runners": {
+    "sugiyama": {
+      "height_m": 1.7,
+      "thigh_length_m": 0.416,
+      "shank_length_m": 0.418,
+      "foot_length_m": 0.258,
+      "hip_height_standing_m": 0.87,
+      "torso_length_m": 0.493,
+      "display_name": "Sugiyama"
+    },
+    "tamura": {
+      "height_m": 1.8,
+      "thigh_length_m": 0.441,
+      "shank_length_m": 0.443,
+      "foot_length_m": 0.274,
+      "hip_height_standing_m": 0.922,
+      "torso_length_m": 0.522,
+      "display_name": "Tamura"
     }
   }
 }

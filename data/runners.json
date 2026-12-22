@@ -1,0 +1,23 @@
+{
+  "updated_at": "2026-12-22T18:02:06",
+  "runners": [
+    {
+      "id": "me",
+      "name": "me",
+      "base_path": "data",
+      "sessions_count": 4
+    },
+    {
+      "id": "sugiyama",
+      "name": "Sugiyama",
+      "base_path": "data/runners/sugiyama",
+      "sessions_count": 1
+    },
+    {
+      "id": "tamura",
+      "name": "Tamura",
+      "base_path": "data/runners/tamura",
+      "sessions_count": 2
+    }
+  ]
+}
