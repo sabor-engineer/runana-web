@@ -1,0 +1,20 @@
+{
+  "runner": {
+    "height_m": 1.72,
+    "thigh_length_m": 0.421,
+    "shank_length_m": 0.423,
+    "foot_length_m": 0.261,
+    "hip_height_standing_m": 0.881,
+    "torso_length_m": 0.499
+  },
+  "shoes": {
+    "Nike Zoom Fly 5": {
+      "category": "thick_carbon",
+      "stack_mm": 40
+    },
+    "Adidas Adizero Japan 5": {
+      "category": "thin_flat",
+      "stack_mm": 22
+    }
+  }
+}
